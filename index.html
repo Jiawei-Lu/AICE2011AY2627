@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AICE2011 Robot Arena Booking</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom UI Colors matching your original scheme */
+        :root {
+            --bg-deep: #112D3A;
+            --container-blue: #2A5A83;
+            --accent-coral: #D65750;
+            --text-light: #FDFFFF;
+            --muted-blue: #8AC6E2;
+        }
+
+        body {
+            background-color: var(--bg-deep);
+            color: var(--text-light);
+        }
+
+        /* Symmetric Background Logos */
+        .bg-logo {
+            position: fixed;
+            width: 450px;
+            height: 450px;
+            background-image: url('logo.png');
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            opacity: 0.85;
+            z-index: -1;
+            pointer-events: none;
+            top: 50%;
+        }
+        .bg-logo-left { left: 0; transform: translateY(-50%) rotate(-45deg); }
+        .bg-logo-right { right: 0; transform: translateY(-50%) rotate(-45deg); }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg-deep); }
+        ::-webkit-scrollbar-thumb { background: #93B2B1; border-radius: 10px; }
+
+        .slot-booked {
+            background-color: #A8B0B6 !important;
+            color: #112D3A !important;
+            cursor: not-allowed;
+            text-decoration: line-through;
+            opacity: 0.6;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between p-4 overflow-x-hidden">
+
+    <div class="bg-logo bg-logo-left"></div>
+    <div class="bg-logo bg-logo-right"></div>
+
+    <main class="w-full max-w-4xl mt-10">
+        <div class="bg-[#2A5A83] rounded-2xl shadow-2xl p-6 md:p-8 border border-[#93B2B1]/30">
+            
+            <header class="text-center border-b border-[#93B2B1]/50 pb-6 mb-8">
+                <h1 class="text-3xl font-bold tracking-tight mb-2">Robot Arena Booking</h1>
+                <div id="today-date" class="text-[#D65750] text-xl font-semibold italic">Loading...</div>
+            </header>
+
+            <div class="space-y-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="flex flex-col gap-2">
+                        <label class="text-[#8AC6E2] font-bold text-sm uppercase tracking-wider">1. Select Lab Session</label>
+                        <select id="date-select" class="w-full bg-[#FDFFFF] text-[#112D3A] p-3 rounded-lg font-medium outline-none focus:ring-4 focus:ring-[#D65750]/50 transition-all"></select>
+                        <p class="text-xs text-[#A8B0B6]">* Automatically skips 3/21 - 4/19 holidays</p>
+                    </div>
+
+                    <div class="flex flex-col gap-2">
+                        <label class="text-[#8AC6E2] font-bold text-sm uppercase tracking-wider">2. Select Your Group</label>
+                        <select id="group-select" class="w-full bg-[#FDFFFF] text-[#112D3A] p-3 rounded-lg font-medium outline-none focus:ring-4 focus:ring-[#D65750]/50 transition-all">
+                            <option value="">-- Select your group --</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="flex flex-col gap-3 pt-4 border-t border-[#93B2B1]/30">
+                    <label id="slot-label" class="text-[#8AC6E2] font-bold text-sm uppercase tracking-wider text-center">3. Pick Your Test Duration</label>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        
+                        <div class="bg-[#112D3A]/40 p-4 rounded-xl">
+                            <h3 class="text-center text-[#FDFFFF] font-bold mb-4 text-lg">Arena 1</h3>
+                            <div id="slot-container-1" class="grid grid-cols-1 gap-3 max-h-[400px] overflow-y-auto pr-2">
+                                </div>
+                        </div>
+
+                        <div class="bg-[#112D3A]/40 p-4 rounded-xl">
+                            <h3 class="text-center text-[#FDFFFF] font-bold mb-4 text-lg">Arena 2</h3>
+                            <div id="slot-container-2" class="grid grid-cols-1 gap-3 max-h-[400px] overflow-y-auto pr-2">
+                                </div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <p id="booking-status" role="status" class="text-center text-sm">Loading availability...</p>
+                <button id="submit-booking" onclick="doSubmit()" class="w-full bg-[#D65750] hover:bg-[#b54640] active:scale-[0.98] text-white font-bold text-xl py-4 rounded-xl shadow-lg transition-all transform mt-4">
+                    Submit Your Booking
+                </button>
+            </div>
+
+            <div class="mt-8 flex justify-center">
+                <img src="ROBOT.png" alt="Robot Illustration" class="w-full max-w-[400px] h-auto rounded-xl opacity-90 drop-shadow-2xl">
+            </div>
+        </div>
+    </main>
+
+    <footer class="w-full py-8 text-center">
+        <p class="text-[#A8B0B6] text-sm">
+            For technical assistance, please contact 
+            <a href="mailto:jiawei.lu@soton.ac.uk" class="text-[#8AC6E2] hover:underline">jiawei.lu@soton.ac.uk</a>
+        </p>
+    </footer>
+
+    <script>
+        const DATABASE_URL = "https://aice-lab-default-rtdb.europe-west1.firebasedatabase.app";
+        const MAX_BOOKINGS_PER_GROUP_PER_DAY = 24;
+        const POLL_MS = 5000;
+        let submitting = false;
+        let readyDate = null;
+        let dayData = [{}, {}];
+        const slotURL = (arena, date, slot) => `${DATABASE_URL}/${arena}/${encodeURIComponent(date)}${slot ? '/' + encodeURIComponent(slot) : ''}.json`;
+        async function readDay(arena, date) {
+            const r = await fetch(slotURL(arena, date), {cache: 'no-store'});
+            if (!r.ok) throw new Error(`Database HTTP ${r.status}`);
+            return (await r.json()) || {};
+        }
+        let isPolling = false;
+        let lastDataString = ""; // Stores the combined stringified version of both arenas
+
+        window.onload = function() {
+            initDates();
+            initGroups();
+            renderSlots();
+
+            // Periodically refresh selected date
+            setInterval(() => {
+                if (!isPolling && !submitting) {
+                    renderSlots();
+                }
+            }, POLL_MS);
+        };
+
+        function initDates() {
+            const dateSelect = document.getElementById('date-select');
+            const now = new Date();
+            const weeks = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+            document.getElementById('today-date').innerText = `Current Date: ${now.getFullYear()}-${(now.getMonth() + 1)}-${now.getDate()} (${weeks[now.getDay()]})`;
+
+            const holidayStart = new Date(2026, 2, 21); 
+            const holidayEnd = new Date(2026, 3, 19); 
+            let d = new Date(now);
+            d.setHours(0,0,0,0);
+
+            let foundCount = 0;
+            for (let i = 0; i < 100 && foundCount < 26; i++) {
+                let dayOfWeek = d.getDay();
+                if (dayOfWeek === 4 || dayOfWeek === 5) {
+                    if (!(d >= holidayStart && d <= holidayEnd)) {
+                        let dateKey = `${d.getFullYear()}-${(d.getMonth() + 1)}-${d.getDate()}`;
+                        let label = `${dateKey} (${weeks[dayOfWeek]})`;
+                        dateSelect.options.add(new Option(label, `${dateKey}|${dayOfWeek}`));
+                        foundCount++;
+                    }
+                }
+                d.setDate(d.getDate() + 1);
+            }
+            dateSelect.onchange = () => {
+                lastDataString = "";
+                readyDate = null;
+                document.querySelectorAll(".slot").forEach(e => e.remove());
+                renderSlots();
+            };
+        }
+
+        function initGroups() {
+            const groupSelect = document.getElementById('group-select');
+            for (let i = 1; i <= 10; i++) {
+                let name = `Group ${i} (${i === 6 || i === 10 ? 2 : 4} students)`;
+                groupSelect.options.add(new Option(name, i));
+            }
+        }
+
+        async function renderSlots() {
+            const dateSelect = document.getElementById('date-select');
+            if (!dateSelect.value || isPolling) return;
+
+            const [dateStr, dayOfWeek] = dateSelect.value.split('|');
+            isPolling = true;
+
+            try {
+                const [dayBookings1, dayBookings2] = await Promise.all([
+                    readDay('booking1', dateStr), readDay('booking2', dateStr)
+                ]);
+                if (dateSelect.value.split('|')[0] !== dateStr) return;
+                dayData = [dayBookings1, dayBookings2];
+                readyDate = dateStr;
+                document.getElementById('booking-status').textContent = 'Availability updated';
+                // --- ANTI-FLICKER LOGIC ---
+                const currentDataString = JSON.stringify({ date: dateStr, a1: dayBookings1, a2: dayBookings2 });
+                if (currentDataString === lastDataString) {
+                    isPolling = false;
+                    return; // Exit early: Data is the same
+                }
+                lastDataString = currentDataString;
+                // --------------------------
+
+                const startH = (dayOfWeek == "5") ? 14 : 9;
+                const endH = (dayOfWeek == "5") ? 17 : 12;
+                document.getElementById('slot-label').innerText = `3. Test Slot on ${dayOfWeek == "5" ? 'Friday' : 'Thursday'} (${startH}:00 - ${endH}:00)`;
+
+                // Remember selected slot across re-renders
+                const selectedSlot = document.querySelector('.slot.selected');
+                const selectedTime = selectedSlot ? selectedSlot.dataset.time : null;
+                const selectedArena = selectedSlot ? selectedSlot.dataset.arena : null;
+
+                // Build HTML for an arena column
+                function buildArenaHTML(dayBookings, arenaId) {
+                    const fragment = document.createDocumentFragment();
+                    let h = startH, m = 0;
+                    
+                    for (let i = 0; i < (endH - startH) * 4; i++) {
+                        let timeStr = h.toString().padStart(2, '0') + ":" + m.toString().padStart(2, '0');
+                        m += 15; if (m >= 60) { h++; m = 0; }
+                        let fullTime = `${timeStr} - ${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
+
+                        let div = document.createElement('div');
+                        div.className = 'slot border border-[#93B2B1] p-3 text-center rounded-lg bg-[#112D3A] text-[#FDFFFF] cursor-pointer transition-all font-medium hover:border-[#D65750] hover:bg-[#D65750]/20';
+                        div.dataset.time = fullTime;
+                        div.dataset.arena = arenaId; // Store which arena this slot belongs to
+                        
+                        if (dayBookings[fullTime]) {
+                            div.className += ' slot-booked';
+                            div.innerHTML = `
+                                <span class="text-xs opacity-80">${fullTime}</span>
+                                <div class="text-base font-bold mt-1 leading-tight text-[#112D3A]">
+                                    Group ${Number(dayBookings[fullTime])}
+                                </div>
+                            `;
+                        } else {
+                            div.innerText = fullTime;
+                            
+                            // Restore selection state if it matches the time AND the arena
+                            if (fullTime === selectedTime && arenaId === selectedArena) {
+                                div.classList.add('selected', 'bg-[#D65750]', 'border-white');
+                                div.classList.remove('bg-[#112D3A]');
+                            }
+
+                            div.onclick = function() {
+                                // Deselect all slots in BOTH arenas
+                                document.querySelectorAll('.slot').forEach(s => {
+                                    s.classList.remove('selected', 'bg-[#D65750]', 'border-white');
+                                    if(!s.classList.contains('slot-booked')) {
+                                        s.classList.add('bg-[#112D3A]');
+                                    }
+                                });
+                                // Select this one
+                                this.classList.add('selected', 'bg-[#D65750]', 'border-white');
+                                this.classList.remove('bg-[#112D3A]');
+                            };
+                        }
+                        fragment.appendChild(div);
+                    }
+                    return fragment;
+                }
+
+                // Render both containers
+                const container1 = document.getElementById('slot-container-1');
+                container1.innerHTML = "";
+                container1.appendChild(buildArenaHTML(dayBookings1, 'booking1'));
+
+                const container2 = document.getElementById('slot-container-2');
+                container2.innerHTML = "";
+                container2.appendChild(buildArenaHTML(dayBookings2, 'booking2'));
+
+            } catch (e) {
+                readyDate = null;
+                document.getElementById("booking-status").textContent = "Cannot load availability. Retrying...";
+                console.error("Fetch error:", e);
+            } finally {
+                isPolling = false;
+            }
+        }
+
+        async function doSubmit() {
+            const dateSelect = document.getElementById('date-select');
+            const group = document.getElementById('group-select').value;
+            const selected = document.querySelector('.slot.selected');
+            
+            if (!group || !selected) {
+                alert("Please select Group and an available Time Slot from Arena 1 or Arena 2!");
+                return;
+            }
+
+            const dateStr = dateSelect.value.split('|')[0];
+            const timeStr = selected.dataset.time;
+            const arena = selected.dataset.arena; // Get the specific arena chosen
+
+            if (submitting || readyDate !== dateStr) return;
+            submitting = true;
+            const button = document.getElementById('submit-booking');
+            button.disabled = true;
+            try {
+                const days = await Promise.all([readDay('booking1', dateStr), readDay('booking2', dateStr)]);
+                const count = days.flatMap(d => Object.values(d)).filter(v => Number(v) === Number(group)).length;
+                if (count >= MAX_BOOKINGS_PER_GROUP_PER_DAY) {
+                    alert(`Daily limit reached (${MAX_BOOKINGS_PER_GROUP_PER_DAY} bookings).`);
+                    return;
+                }
+                const url = slotURL(arena, dateStr, timeStr);
+                const response = await fetch(url, {
+                    method: 'PUT', headers: {'Content-Type': 'application/json', 'If-Match': 'null_etag'},
+                    body: JSON.stringify(Number(group))
+                });
+                if (response.ok) {
+                    alert('Booking submitted successfully!');
+                    document.getElementById('group-select').value = '';
+                } else if (response.status === 412 || response.status === 401 || response.status === 403) {
+                    alert('Booking rejected: slot occupied, daily limit reached, or permission denied.');
+                } else {
+                    alert(`Booking failed: HTTP ${response.status}`);
+                }
+            } catch (e) {
+                alert('Connection error. Check availability before retrying.');
+            } finally {
+                submitting = false;
+                button.disabled = false;
+                lastDataString = '';
+                renderSlots();
+            }
+        }
+    </script>
+</body>
+</html>
