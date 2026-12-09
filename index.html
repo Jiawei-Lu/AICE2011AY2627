@@ -191,7 +191,7 @@ function draw(){
  for(let a=0;a<2;a++){
  const c=el(`slot-container-${a+1}`); const scroll=c.scrollTop; c.replaceChildren();
  slots.forEach((slot,i)=>{const b=document.createElement('button'); b.type='button'; b.className='slot border border-[#93B2B1] p-3 text-center rounded-lg font-medium'; const booked=Object.entries(days[a]).find(([k,v])=>overlaps({[k]:v},slot)); const conflict=!booked&&group()&&overlaps(days[1-a],slot,group()); const chosen=a===arena&&selected.includes(i); b.textContent=slot.key+(booked?` — Group ${Number(booked[1])}`:conflict?' — Group time conflict':''); b.disabled=busy||ready!==date()||!!booked||!!conflict; b.classList.add(booked||conflict?'slot-booked':chosen?'bg-[#D65750]':'bg-[#112D3A]'); b.setAttribute('aria-pressed',String(chosen)); b.onclick=()=>choose(a,i); c.append(b);});
- if(config.dropInMinutes){const d=document.createElement('div');d.className='rounded-lg p-4 text-center bg-emerald-800 text-white font-bold';d.textContent=`${range(cut,end)} — Drop-in · No booking required`;c.append(d);} c.scrollTop=scroll;
+ if(config.dropInMinutes){const d=document.createElement('div');d.className='rounded-lg p-4 text-center bg-emerald-800 text-white font-bold';d.textContent=`${range(cut,end)} - Drop-in · No booking required`;c.append(d);} c.scrollTop=scroll;
  }
  el('submit-booking').disabled=busy||ready!==date()||!group()||!selected.length;
 }
