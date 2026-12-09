@@ -1,0 +1,21 @@
+{
+  "sessionStart": "14:00",
+  "sessionEnd": "17:00",
+  "slotMinutes": 5,
+  "maxSlotsPerBooking": 3,
+  "dropInMinutes": 45,
+  "maxBookingsPerGroupPerDay": 24,
+  "pollIntervalMs": 5000,
+  "bookingRules": {
+    "enabled": true,
+    "title": "Booking Rules",
+    "items": [
+      "Each slot lasts {slotMinutes} minutes.",
+      "Book up to {maxSlotsPerBooking} consecutive slots ({maxBookingMinutes} minutes) at a time.",
+      "Only book one arena at a time.",
+      "Arrive on time for your booking.",
+      "The final {dropInMinutes} minutes are reserved for drop-in.",
+      "Please respect other groups."
+    ]
+  }
+}
