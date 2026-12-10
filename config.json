@@ -4,7 +4,7 @@
   "slotMinutes": 5,
   "maxArenasPerBooking": 2,
   "requireConsecutiveSlots": false,
-  "maxSlotsPerArenaPerBooking": 3,
+  "maxSlotsPerArenaPerBooking": 4,
   "dropInMinutes": 45,
   "maxBookingsPerGroupPerDay": 24,
   "pollIntervalMs": 5000,
