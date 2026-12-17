@@ -23,4 +23,13 @@
       "Please respect other groups."
     ]
   }
+  "bookingEndDate": "2027-05-09",
+  "sessionDays": ["Friday"],
+  "excludedDateRanges": [
+    {
+      "name": "Easter break",
+      "start": "2027-03-20",
+      "end": "2027-04-11"
+    }
+  ]
 }
