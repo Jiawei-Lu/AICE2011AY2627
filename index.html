@@ -82,7 +82,7 @@
                     <div class="flex flex-col gap-2">
                         <label class="text-[#8AC6E2] font-bold text-sm uppercase tracking-wider">1. Select Lab Session</label>
                         <select id="date-select" class="w-full bg-[#FDFFFF] text-[#112D3A] p-3 rounded-lg font-medium outline-none focus:ring-4 focus:ring-[#D65750]/50 transition-all"></select>
-                        <p class="text-xs text-[#A8B0B6]">* No lab sessions during the Easter break (20 Mar to 11 Apr 2027).</p>
+                        <p id="holiday-note" class="text-xs text-[#A8B0B6]"></p>
                     </div>
 
                     <div class="flex flex-col gap-2">
@@ -135,27 +135,52 @@
     </footer>
 
     <script>
-        function initDates() {
+        function parseDate(value) {
+            if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) throw Error('Use YYYY-MM-DD for dates');
+            const [y,m,d] = value.split('-').map(Number);
+            const result = new Date(y,m-1,d);
+            if (result.getFullYear()!==y || result.getMonth()!==m-1 || result.getDate()!==d) throw Error('Invalid date: '+value);
+            return result;
+        }
+        function initDates(now = new Date()) {
             const dateSelect = document.getElementById('date-select');
-            const now = new Date();
-            const formatDate = d => d.toLocaleDateString('en-GB', {
-                weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+            const weekdays = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+            const formatDate = d => d.toLocaleDateString('en-GB', {weekday:'long',day:'numeric',month:'long',year:'numeric'});
+            const shortDate = d => d.toLocaleDateString('en-GB', {day:'numeric',month:'short',year:'numeric'});
+            if(!Array.isArray(config.semesters)||!config.semesters.length) throw Error('Invalid semesters');
+            const semesters=config.semesters.map(x=>{
+                if(!x||typeof x.name!=='string'||!x.name.trim()||typeof x.enabled!=='boolean') throw Error('Invalid semester');
+                const start=parseDate(x.startDate),end=parseDate(x.endDate);
+                if(start>end||!Array.isArray(x.sessionDays)||!x.sessionDays.length||x.sessionDays.some(d=>!weekdays.includes(d))) throw Error('Invalid semester: '+x.name);
+                return {...x,start,end};
+            }).filter(x=>x.enabled);
+            if(!Array.isArray(config.excludedDateRanges)) throw Error('Invalid excludedDateRanges');
+            const exclusions = config.excludedDateRanges.map(x=>{
+                if(!x||typeof x.name!=='string'||!x.name.trim()) throw Error('Invalid exclusion name');
+                const start=parseDate(x.start),end=parseDate(x.end);
+                if(start>end) throw Error('Invalid exclusion range: '+x.name);
+                return {name:x.name,start,end};
             });
             document.getElementById('today-date').innerText = `Current Date: ${formatDate(now)}`;
-            const holidayStart = new Date(2027, 2, 20);
-            const holidayEnd = new Date(2027, 3, 11);
-            const sessionEndDate = new Date(2027, 4, 9);
-            let d = new Date(now);
-            d.setHours(0, 0, 0, 0);
+            const note=document.getElementById('holiday-note');
+            note.textContent=exclusions.map(x=>`No lab sessions during the ${x.name} (${shortDate(x.start)} to ${shortDate(x.end)}).`).join(' ');
+            note.hidden=!exclusions.length;
+            const today=new Date(now); today.setHours(0,0,0,0);
+            const dates=new Map();
+            for(const semester of semesters){
+                const d=new Date(Math.max(today,semester.start));
+                for(;d<=semester.end;d.setDate(d.getDate()+1)){
+                    if(!semester.sessionDays.includes(weekdays[d.getDay()])||exclusions.some(x=>d>=x.start&&d<=x.end))continue;
+                    dates.set(d.getTime(),new Date(d));
+                }
+            }
             dateSelect.replaceChildren();
-            for (; d <= sessionEndDate; d.setDate(d.getDate() + 1)) {
-                if (d.getDay() !== 5 || (d >= holidayStart && d <= holidayEnd)) continue;
-                const dateKey = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-                dateSelect.options.add(new Option(formatDate(d), `${dateKey}|${d.getDay()}`));
+            for(const d of [...dates.values()].sort((a,b)=>a-b)){
+                const dateKey=`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
+                dateSelect.options.add(new Option(formatDate(d),`${dateKey}|${d.getDay()}`));
             }
-            if (!dateSelect.options.length) {
-                dateSelect.options.add(new Option('No upcoming lab sessions', ''));
-            }
+            if(!dateSelect.options.length)dateSelect.options.add(new Option('No upcoming lab sessions',''));
+            dateSelect.disabled=!dateSelect.value;
         }
 
         function initGroups() {
@@ -241,7 +266,7 @@ function renderRules(){
  for(const item of r.items){const li=document.createElement('li');li.textContent=expand(item);el('rules-list').append(li);}
  el('rules-panel').hidden=false;el('booking-layout').classList.add('has-rules');
 }
-window.onload=async()=>{el('submit-booking').disabled=true;try{const r=await fetch('./config.json',{cache:'no-store'});if(!r.ok)throw Error('Cannot load config.json');config=await r.json();start=minutes(config.sessionStart);end=minutes(config.sessionEnd);for(const k of ['slotMinutes','maxSlotsPerArenaPerBooking','maxBookingsPerGroupPerDay','pollIntervalMs'])if(!Number.isInteger(config[k])||config[k]<1)throw Error(`Invalid ${k}`);if(![1,2].includes(config.maxArenasPerBooking)||typeof config.requireConsecutiveSlots!=='boolean')throw Error('Invalid arena or continuity configuration');if(!Number.isInteger(config.dropInMinutes)||config.dropInMinutes<0||config.pollIntervalMs<1000)throw Error('Invalid configuration');cut=end-config.dropInMinutes;if(cut<=start||(cut-start)%config.slotMinutes)throw Error('Bookable duration must divide into whole slots');for(let t=start;t<cut;t+=config.slotMinutes)slots.push({start:t,end:t+config.slotMinutes,key:range(t,t+config.slotMinutes)});if(config.maxSlotsPerArenaPerBooking>slots.length)throw Error('Maximum selection exceeds session');renderRules();initDates();initGroups();el('slot-label').textContent=`3. Friday (${range(start,end)}) — ${selectionHint()}`;el('date-select').onchange=()=>{selected=[];ready=null;days=[{},{}];draw();refresh();};el('group-select').onchange=()=>{selected=[];draw();status(selectionHint());};draw();if(date()){refresh();setInterval(refresh,config.pollIntervalMs);}else{status("No upcoming lab sessions.");}}catch(e){config=null;status(`Configuration error: ${e.message}`);}};
+window.onload=async()=>{el('submit-booking').disabled=true;try{const r=await fetch('./config.json',{cache:'no-store'});if(!r.ok)throw Error('Cannot load config.json');config=await r.json();start=minutes(config.sessionStart);end=minutes(config.sessionEnd);for(const k of ['slotMinutes','maxSlotsPerArenaPerBooking','maxBookingsPerGroupPerDay','pollIntervalMs'])if(!Number.isInteger(config[k])||config[k]<1)throw Error(`Invalid ${k}`);if(![1,2].includes(config.maxArenasPerBooking)||typeof config.requireConsecutiveSlots!=='boolean')throw Error('Invalid arena or continuity configuration');if(!Number.isInteger(config.dropInMinutes)||config.dropInMinutes<0||config.pollIntervalMs<1000)throw Error('Invalid configuration');cut=end-config.dropInMinutes;if(cut<=start||(cut-start)%config.slotMinutes)throw Error('Bookable duration must divide into whole slots');for(let t=start;t<cut;t+=config.slotMinutes)slots.push({start:t,end:t+config.slotMinutes,key:range(t,t+config.slotMinutes)});if(config.maxSlotsPerArenaPerBooking>slots.length)throw Error('Maximum selection exceeds session');renderRules();initDates();initGroups();el('slot-label').textContent=`3. Lab session (${range(start,end)}) — ${selectionHint()}`;el('date-select').onchange=()=>{selected=[];ready=null;days=[{},{}];draw();refresh();};el('group-select').onchange=()=>{selected=[];draw();status(selectionHint());};draw();if(date()){refresh();setInterval(refresh,config.pollIntervalMs);}else{status("No upcoming lab sessions.");}}catch(e){config=null;status(`Configuration error: ${e.message}`);}};
 
 </script>
 </body>
