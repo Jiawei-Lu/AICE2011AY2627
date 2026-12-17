@@ -141,13 +141,13 @@
             const weeks = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
             document.getElementById('today-date').innerText = `Current Date: ${now.getFullYear()}-${(now.getMonth() + 1)}-${now.getDate()} (${weeks[now.getDay()]})`;
 
-            const holidayStart = new Date(2026, 2, 21); 
-            const holidayEnd = new Date(2026, 3, 19); 
+            const holidayStart = new Date(2027, 2, 20);  <!-- month calculator starts from 0 --> 
+            const holidayEnd = new Date(2027, 3, 11); 
             let d = new Date(now);
             d.setHours(0,0,0,0);
 
             let foundCount = 0;
-            for (let i = 0; i < 100 && foundCount < 26; i++) {
+            for (let i = 0; i < 100 && foundCount < 26; i++) {  <!-- auto search and display the lab session in 100 days -->
                 let dayOfWeek = d.getDay();
                 if (dayOfWeek === 5) {
                     if (!(d >= holidayStart && d <= holidayEnd)) {
