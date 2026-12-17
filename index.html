@@ -163,8 +163,9 @@
             });
             document.getElementById('today-date').innerText = `Current Date: ${formatDate(now)}`;
             const note=document.getElementById('holiday-note');
-            note.textContent=exclusions.map(x=>`No lab sessions during the ${x.name} (${shortDate(x.start)} to ${shortDate(x.end)}).`).join(' ');
-            note.hidden=!exclusions.length;
+            const visibleExclusions=exclusions.filter(x=>semesters.some(s=>x.start<=s.end&&x.end>=s.start));
+            note.textContent=visibleExclusions.map(x=>`No lab sessions during the ${x.name} (${shortDate(x.start)} to ${shortDate(x.end)}).`).join(' ');
+            note.hidden=!visibleExclusions.length;
             const today=new Date(now); today.setHours(0,0,0,0);
             const dates=new Map();
             for(const semester of semesters){
