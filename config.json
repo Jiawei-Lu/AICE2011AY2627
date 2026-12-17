@@ -1,10 +1,43 @@
 {
+  "academicYear": "2026/2027",
+  "semesters": [
+    {
+      "name": "Semester 1",
+      "enabled": false,
+      "startDate": "2026-09-28",
+      "endDate": "2027-01-23",
+      "sessionDays": [
+        "Friday"
+      ]
+    },
+    {
+      "name": "Semester 2",
+      "enabled": true,
+      "startDate": "2027-01-25",
+      "endDate": "2027-05-09",
+      "sessionDays": [
+        "Friday"
+      ]
+    }
+  ],
+  "excludedDateRanges": [
+    {
+      "name": "Christmas break",
+      "start": "2026-12-19",
+      "end": "2027-01-10"
+    },
+    {
+      "name": "Easter break",
+      "start": "2027-03-20",
+      "end": "2027-04-11"
+    }
+  ],
   "sessionStart": "14:00",
   "sessionEnd": "17:00",
   "slotMinutes": 5,
-  "maxArenasPerBooking": 2,
-  "requireConsecutiveSlots": false,
-  "maxSlotsPerArenaPerBooking": 4,
+  "maxArenasPerBooking": 1,
+  "requireConsecutiveSlots": true,
+  "maxSlotsPerArenaPerBooking": 3,
   "dropInMinutes": 45,
   "maxBookingsPerGroupPerDay": 24,
   "pollIntervalMs": 5000,
@@ -23,13 +56,4 @@
       "Please respect other groups."
     ]
   }
-  "bookingEndDate": "2027-05-09",
-  "sessionDays": ["Friday"],
-  "excludedDateRanges": [
-    {
-      "name": "Easter break",
-      "start": "2027-03-20",
-      "end": "2027-04-11"
-    }
-  ]
 }
