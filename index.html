@@ -82,7 +82,7 @@
                     <div class="flex flex-col gap-2">
                         <label class="text-[#8AC6E2] font-bold text-sm uppercase tracking-wider">1. Select Lab Session</label>
                         <select id="date-select" class="w-full bg-[#FDFFFF] text-[#112D3A] p-3 rounded-lg font-medium outline-none focus:ring-4 focus:ring-[#D65750]/50 transition-all"></select>
-                        <p class="text-xs text-[#A8B0B6]">* Automatically skips 3/21 - 4/19 holidays</p>
+                        <p class="text-xs text-[#A8B0B6]">* No lab sessions during the Easter break (20 Mar to 11 Apr 2027).</p>
                     </div>
 
                     <div class="flex flex-col gap-2">
@@ -138,26 +138,23 @@
         function initDates() {
             const dateSelect = document.getElementById('date-select');
             const now = new Date();
-            const weeks = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-            document.getElementById('today-date').innerText = `Current Date: ${now.getFullYear()}-${(now.getMonth() + 1)}-${now.getDate()} (${weeks[now.getDay()]})`;
-
-            const holidayStart = new Date(2027, 2, 20);  <!-- month calculator starts from 0 --> 
-            const holidayEnd = new Date(2027, 3, 11); 
+            const formatDate = d => d.toLocaleDateString('en-GB', {
+                weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+            });
+            document.getElementById('today-date').innerText = `Current Date: ${formatDate(now)}`;
+            const holidayStart = new Date(2027, 2, 20);
+            const holidayEnd = new Date(2027, 3, 11);
+            const sessionEndDate = new Date(2027, 4, 9);
             let d = new Date(now);
-            d.setHours(0,0,0,0);
-
-            let foundCount = 0;
-            for (let i = 0; i < 100 && foundCount < 26; i++) {  <!-- auto search and display the lab session in 100 days -->
-                let dayOfWeek = d.getDay();
-                if (dayOfWeek === 5) {
-                    if (!(d >= holidayStart && d <= holidayEnd)) {
-                        let dateKey = `${d.getFullYear()}-${(d.getMonth() + 1)}-${d.getDate()}`;
-                        let label = `${dateKey} (${weeks[dayOfWeek]})`;
-                        dateSelect.options.add(new Option(label, `${dateKey}|${dayOfWeek}`));
-                        foundCount++;
-                    }
-                }
-                d.setDate(d.getDate() + 1);
+            d.setHours(0, 0, 0, 0);
+            dateSelect.replaceChildren();
+            for (; d <= sessionEndDate; d.setDate(d.getDate() + 1)) {
+                if (d.getDay() !== 5 || (d >= holidayStart && d <= holidayEnd)) continue;
+                const dateKey = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+                dateSelect.options.add(new Option(formatDate(d), `${dateKey}|${d.getDay()}`));
+            }
+            if (!dateSelect.options.length) {
+                dateSelect.options.add(new Option('No upcoming lab sessions', ''));
             }
         }
 
@@ -244,7 +241,7 @@ function renderRules(){
  for(const item of r.items){const li=document.createElement('li');li.textContent=expand(item);el('rules-list').append(li);}
  el('rules-panel').hidden=false;el('booking-layout').classList.add('has-rules');
 }
-window.onload=async()=>{el('submit-booking').disabled=true;try{const r=await fetch('./config.json',{cache:'no-store'});if(!r.ok)throw Error('Cannot load config.json');config=await r.json();start=minutes(config.sessionStart);end=minutes(config.sessionEnd);for(const k of ['slotMinutes','maxSlotsPerArenaPerBooking','maxBookingsPerGroupPerDay','pollIntervalMs'])if(!Number.isInteger(config[k])||config[k]<1)throw Error(`Invalid ${k}`);if(![1,2].includes(config.maxArenasPerBooking)||typeof config.requireConsecutiveSlots!=='boolean')throw Error('Invalid arena or continuity configuration');if(!Number.isInteger(config.dropInMinutes)||config.dropInMinutes<0||config.pollIntervalMs<1000)throw Error('Invalid configuration');cut=end-config.dropInMinutes;if(cut<=start||(cut-start)%config.slotMinutes)throw Error('Bookable duration must divide into whole slots');for(let t=start;t<cut;t+=config.slotMinutes)slots.push({start:t,end:t+config.slotMinutes,key:range(t,t+config.slotMinutes)});if(config.maxSlotsPerArenaPerBooking>slots.length)throw Error('Maximum selection exceeds session');renderRules();initDates();initGroups();el('slot-label').textContent=`3. Friday (${range(start,end)}) — ${selectionHint()}`;el('date-select').onchange=()=>{selected=[];ready=null;days=[{},{}];draw();refresh();};el('group-select').onchange=()=>{selected=[];draw();status(selectionHint());};draw();refresh();setInterval(refresh,config.pollIntervalMs);}catch(e){config=null;status(`Configuration error: ${e.message}`);}};
+window.onload=async()=>{el('submit-booking').disabled=true;try{const r=await fetch('./config.json',{cache:'no-store'});if(!r.ok)throw Error('Cannot load config.json');config=await r.json();start=minutes(config.sessionStart);end=minutes(config.sessionEnd);for(const k of ['slotMinutes','maxSlotsPerArenaPerBooking','maxBookingsPerGroupPerDay','pollIntervalMs'])if(!Number.isInteger(config[k])||config[k]<1)throw Error(`Invalid ${k}`);if(![1,2].includes(config.maxArenasPerBooking)||typeof config.requireConsecutiveSlots!=='boolean')throw Error('Invalid arena or continuity configuration');if(!Number.isInteger(config.dropInMinutes)||config.dropInMinutes<0||config.pollIntervalMs<1000)throw Error('Invalid configuration');cut=end-config.dropInMinutes;if(cut<=start||(cut-start)%config.slotMinutes)throw Error('Bookable duration must divide into whole slots');for(let t=start;t<cut;t+=config.slotMinutes)slots.push({start:t,end:t+config.slotMinutes,key:range(t,t+config.slotMinutes)});if(config.maxSlotsPerArenaPerBooking>slots.length)throw Error('Maximum selection exceeds session');renderRules();initDates();initGroups();el('slot-label').textContent=`3. Friday (${range(start,end)}) — ${selectionHint()}`;el('date-select').onchange=()=>{selected=[];ready=null;days=[{},{}];draw();refresh();};el('group-select').onchange=()=>{selected=[];draw();status(selectionHint());};draw();if(date()){refresh();setInterval(refresh,config.pollIntervalMs);}else{status("No upcoming lab sessions.");}}catch(e){config=null;status(`Configuration error: ${e.message}`);}};
 
 </script>
 </body>
